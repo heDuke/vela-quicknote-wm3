@@ -1,10 +1,10 @@
 #!/bin/bash
 # 构建：每个机型 gen → 精简 → aiot build（debug）+ aiot release → out/qn-<dev>-{debug,release}.rpk，体积写入 out/sizes.txt
-# 用法：bash tools/build.sh [round pro band10 band9]   （release 需要 sign/，先运行 tools/gen-sign.sh）
+# 用法：bash tools/build.sh [round pro band10 band9 rw6]   （release 需要 sign/，先运行 tools/gen-sign.sh）
 set -e; cd "$(dirname "$0")/.."
 mkdir -p out; : > out/sizes.txt
 IME=vendor/ime
-for d in ${@:-round pro band10 band9}; do
+for d in ${@:-round pro band10 band9 rw6}; do
   node node_modules/vela-wear-m3/bin/vela-wear-m3.js gen --input template --out src --device $d --animation basic >/dev/null
   pill=0; case $d in band*) pill=1;; esac
   # 手环没有键盘页与词库

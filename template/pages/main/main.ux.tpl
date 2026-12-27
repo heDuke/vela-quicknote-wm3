@@ -136,7 +136,7 @@ let confirmEpoch = 0
 let dialogEpoch = 0
 const EBH = $[EBH]
 const PILL = $[pill ? 'true' : 'false']
-const KB = $[pill ? 'false' : 'true'] // 自定义键盘只在圆屏 / 方屏
+const KB = $[pill ? 'false' : 'true'] // 自定义键盘：圆屏 / Pro / Watch 6
 // 行高（px），与 app.css / m3.css 中的类一致
 const RH = { padt: $[VP], hdr: $[dp(48)], dh: $[HDH], note: $[CARDH + GAP], empty: $[dp(pill ? 150 : 104)], row: $[ROW], abt: $[ABTH], lic: $[LICH], sub: $[dp(48)], padb: $[EBPAD] }
 const SWX = $[dp(32)]

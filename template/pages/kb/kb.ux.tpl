@@ -1,4 +1,4 @@
-<!-- 「自定义」键盘页（仅圆屏 / Pro）：参考 Wear OS 版 Gboard 的版式与 M3 配色重做的 QWERTY 键盘，
+<!-- 「自定义」键盘页（圆屏 / Pro / Watch 6）：参考 Wear OS 版 Gboard 的版式与 M3 配色重做的 QWERTY 键盘，
      拼音引擎与词库复用 喵喵输入法（MIT），见 /common/legal/ime/。params.m = 'note'（新建记事）| 'ph'（新增常用短语） -->
 <template>
 <div class="kb" onswipe="onKbSwipe" ontouchstart="kbDown" ontouchmove="kbMove">
