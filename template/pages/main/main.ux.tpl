@@ -182,7 +182,7 @@ let notes = []          // 全部记事（存储顺序）
 let cfg = {}
 let stack = []          // 内部屏栈
 let view = []           // 列表卡片对应的记事（排序后）
-let numKind = 'pkg', cusPh = '', cusList = [], lastY = 0, moved = 0, rx0 = 0, ry0 = 0, bx0 = 0, bgo = 0, swiped = 0, tsw = 0, tx0 = 0, ty0 = 0, tx = 0, ty = 0
+let numKind = 'pkg', cusPh = '', cusList = [], lastY = 0, moved = 0, rx0 = 0, ry0 = 0, bx0 = 0, by0 = 0, bgo = 0, swiped = 0, tsw = 0, tx0 = 0, ty0 = 0, tx = 0, ty = 0
 let undo = null         // { n, timer }
 let detailId = '', expMode = '', defKind = '', pkKind = 'park'
 let obX0 = 0, obX = 0
@@ -461,8 +461,8 @@ export default {
   rMove(e) { const p = pt(e); if (!p) return; const dx = p[0] - rx0, dy = p[1] - ry0; if (Math.abs(dx) > 10 || Math.abs(dy) > 10) { moved = Date.now(); this.cancelPress() } if (!bgo && dx > 2 * SWX && dx > 2 * Math.abs(dy)) { bgo = 1; this.doBack() } },
   // 右滑返回：行上横向右滑、或左缘触摸条右滑（含列表页）。展开卡片先收起；根列表再退出。与系统返回键共用 doBack/overlayBack
   // 注：模拟器最左约 20px 被系统手势占用，触摸条因此加宽到 32–34px
-  bDown(e) { const p = pt(e); bx0 = p ? p[0] : 0; bgo = 0 },
-  bMove(e) { const p = pt(e); if (!bgo && p && p[0] - bx0 > SWX) { bgo = 1; this.doBack() } },
+  bDown(e) { const p = pt(e); bx0 = p ? p[0] : 0; by0 = p ? p[1] : 0; bgo = 0 },
+  bMove(e) { const p = pt(e); if (bgo || !p) return; const dx = p[0] - bx0, dy = p[1] - by0; if (dx > SWX && dx > 1.5 * Math.abs(dy)) { bgo = 1; this.doBack() } },
   tapAct(i) { if (mvd()) return; const a = this.acts[i]; if (a && this[a.fn]) this[a.fn](a.arg !== undefined ? a.arg : i) },
   tapAct2(i) { if (mvd()) return; const a = this.acts2[i]; if (a && this[a.fn]) this[a.fn](i) },
   tapTpl(i) { if (mvd()) return; const a = this.tpls[i]; if (a) this[a.fn]() },
