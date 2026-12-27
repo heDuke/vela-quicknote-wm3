@@ -22,7 +22,8 @@ const L=[ // file, svg, role, dp
  ['o_del','delete','onError','obs'],['o_pin','push_pin','onSurface','obs'],
  ['k_up','arrow_upward','onSecondaryContainer',16],['k_upon','arrow_upward','onPrimary',16],['k_bk','backspace','onSecondaryContainer',16],['k_ok','check','onPrimary',16]];
 (async()=>{const b=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome'});const pg=await b.newPage();
-for(const[id,d]of Object.entries(D)){const dir=path.join(__dirname,'../assets',id);fs.rmSync(dir,{recursive:true,force:true});fs.mkdirSync(dir,{recursive:true});
+const only=process.argv.slice(2);
+for(const[id,d]of Object.entries(D)){if(only.length&&!only.includes(id))continue;const dir=path.join(__dirname,'../assets',id);fs.rmSync(dir,{recursive:true,force:true});fs.mkdirSync(dir,{recursive:true});
  const pill=d.shape==='pill';
  for(const[f,svg,role,dp0]of L){const dp=dp0==='sec'?(d.shape==='circle'?20:16):dp0==='app'?(pill?16:18):dp0==='pin'?(pill?12:14):dp0==='act'?(pill?24:26):dp0==='big'?32:dp0==='obs'?(pill?18:20):dp0,s=Math.round(dp*d.k);
   let src=fs.readFileSync(path.join(__dirname,'icons',svg+'.svg'),'utf8');if(!/viewBox/.test(src))src=src.replace('<svg ','<svg viewBox="0 0 24 24" ');

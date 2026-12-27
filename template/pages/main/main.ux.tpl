@@ -1,6 +1,6 @@
 <template>
 <!-- QuickNote 1.0：单页应用。所有“屏”共用一个页面（列表 / 详情 / 有效期 / 新建 / Picker / 数字键盘 / 设置 / 短语 / 关于 / 引导），
-     共享一份库运行时与样式，手环包比多页面小约一半。返回键 / 右滑由 overlayBack() 弹出内部屏栈。
+     共享一份库运行时与样式，手环包比多页面小约一半。返回键 / 右滑由 overlayBack() 弹出内部屏栈；根列表无层可弹时 app.terminate()。
      库的 layout.describe 只读模板里第一个 <list>：下面这个注释里的空 list 让 PAGE_LAYOUT 为空，行高由本页 relayout() 提供。
      <list></list> -->
 <div class="page" onswipe="onPageSwipe">
@@ -25,7 +25,10 @@
 <list-item type="act" class="li-row" for="{{acts}}">
 <!-- #component transforming-list-item {"style": "$item.st", "content": "<div class=\"btn {{$item.cls}}\" style=\"{{feedback[$item.id] || {opacity:1}}}\" ontouchstart=\"rDown($item.id)\" ontouchend=\"release($item.id)\" ontouchmove=\"rMove\" onclick=\"tapAct($idx)\"><image class=\"ic24\" src=\"{{$item.ic}}\"></image><div class=\"bcol2\"><text class=\"t-labelM c-onS lab-w\">{{$item.t}}</text><text class=\"t-labelS c-onSV lab-w\" if=\"{{$item.s}}\">{{$item.s}}</text></div></div>"} -->
 </list-item>
-<list-item type="ab" class="li-row" for="{{abRows}}"><div class="tlc" style="{{$item.st}}"><div class="ab"><text class="ab-t">{{$item.t}}</text><text class="ab-s">{{$item.s}}</text></div></div></list-item>
+<list-item type="abt" class="li-abt" for="{{abtRows}}"><div class="tlc tlc-abt" style="{{$item.st}}"><image class="abt-logo" src="/common/logo.png"></image><text class="t-titleM c-onS abt-name">QuickNote</text><text class="t-labelS c-onSV abt-ver">{{$item.v}}</text><text class="t-bodyM c-onSV abt-desc">{{$item.d}}</text></div></list-item>
+<list-item type="lic" class="li-lic" for="{{licRows}}">
+<!-- #component transforming-list-item {"style": "$item.st", "content": "<div class=\"btn bt lic-btn\" style=\"{{feedback[$item.id] || {opacity:1}}}\" ontouchstart=\"rDown($item.id)\" ontouchend=\"release($item.id)\" ontouchmove=\"rMove\" onclick=\"noop\"><div class=\"bcol2 lic-col\"><text class=\"t-labelM c-onS lic-t\">{{$item.t}}</text><text class=\"t-labelS c-onSV lic-s\">{{$item.s}}</text></div></div>"} -->
+</list-item>
 <list-item type="sub" class="li-sub" for="{{subRows}}"><div class="lsub"><text class="t-titleS c-onS">{{$item.t}}</text></div></list-item>
 <list-item type="act2" class="li-row" for="{{acts2}}">
 <!-- #component transforming-list-item {"style": "$item.st", "content": "<div class=\"btn {{$item.cls}}\" style=\"{{feedback[$item.id] || {opacity:1}}}\" ontouchstart=\"rDown($item.id)\" ontouchend=\"release($item.id)\" ontouchmove=\"rMove\" onclick=\"tapAct2($idx)\"><image class=\"ic24\" src=\"{{$item.ic}}\"></image><div class=\"bcol2\"><text class=\"t-labelM c-onS lab-w\">{{$item.t}}</text><text class=\"t-labelS c-onSV lab-w\" if=\"{{$item.s}}\">{{$item.s}}</text></div></div>"} -->
@@ -94,7 +97,7 @@
 </div>
 
 <!-- AlertDialog（全部清除 / 已满） -->
-<div class="ovl {{dlgOut ? 'ovl-out' : 'ovl-in'}}" if="{{dlgOn}}" onswipe="onPageSwipe">
+<div class="ovl {{dlgOut ? 'ovl-out' : dlgEntering ? 'ovl-in' : 'ovl-rest'}}" if="{{dlgOn}}" onswipe="onPageSwipe">
   <div class="dlg-col">
     <image class="ic24" src="/common/img/delete_onBackground_24.png"></image>
     <text class="t-titleM c-onS dlg-title">{{dlgTitle}}</text>
@@ -105,7 +108,7 @@
   <image class="dlg-okic" src="/common/img/check_onPrimary_28.png" onclick="dlgOk"></image>
 </div>
 <!-- #include @wear/confirm.tpl -->
-<div class="edge-bk" if="{{scr !== 'list' && scr !== 'oobe'}}" ontouchstart="bDown" ontouchmove="bMove"></div>
+<div class="edge-bk" if="{{scr !== 'oobe'}}" ontouchstart="bDown" ontouchmove="bMove"></div>
 </div>
 </template>
 <style>
@@ -123,17 +126,19 @@ $[dlgCss()]
 </style>
 <script>
 // #include @wear/base_head.js
+import app from '@system.app'
 import { pagerState } from '../../common/m3.js'
 import { loadNotes, loadCfg, saveCfg, putNote, dropNote, saveIdx, MAX } from '../../common/store.js'
 import { H1, EK, EL, DEF, expAt, at, hm, rem, newId } from '../../common/qn.js'
 import { unlocked } from '../../common/gate.js'
 let cfTimer = null
 let confirmEpoch = 0
+let dialogEpoch = 0
 const EBH = $[EBH]
 const PILL = $[pill ? 'true' : 'false']
-const KB = $[pill ? 'false' : 'true'] // 自定义键盘只在圆屏 / 方屏
+const KB = $[pill ? 'false' : 'true'] // 自定义键盘：圆屏 / Pro / Watch 6
 // 行高（px），与 app.css / m3.css 中的类一致
-const RH = { padt: $[VP], hdr: $[dp(48)], dh: $[HDH], note: $[CARDH + GAP], empty: $[dp(pill ? 150 : 104)], row: $[ROW], sub: $[dp(48)], padb: $[EBPAD] }
+const RH = { padt: $[VP], hdr: $[dp(48)], dh: $[HDH], note: $[CARDH + GAP], empty: $[dp(pill ? 150 : 104)], row: $[ROW], abt: $[ABTH], lic: $[LICH], sub: $[dp(48)], padb: $[EBPAD] }
 const SWX = $[dp(32)]
 const VER = '1.0.1'
 // 类型：名称、卡片小图标、彩色圆底图标、圆底色
@@ -177,17 +182,19 @@ let notes = []          // 全部记事（存储顺序）
 let cfg = {}
 let stack = []          // 内部屏栈
 let view = []           // 列表卡片对应的记事（排序后）
-let numKind = 'pkg', cusPh = '', cusList = [], lastY = 0, moved = 0, rx0 = 0, ry0 = 0, bx0 = 0, bgo = 0, swiped = 0, tsw = 0, tx0 = 0, ty0 = 0, tx = 0, ty = 0
+let numKind = 'pkg', cusPh = '', cusList = [], lastY = 0, moved = 0, rx0 = 0, ry0 = 0, bx0 = 0, by0 = 0, bgo = 0, swiped = 0, tsw = 0, tx0 = 0, ty0 = 0, tx = 0, ty = 0
 let undo = null         // { n, timer }
 let detailId = '', expMode = '', defKind = '', pkKind = 'park'
 let obX0 = 0, obX = 0
 let groups = []         // TLC：[[数组名, 首行 top, 行高]]
+let lastTlc = []        // 上一帧视口附近的 TLC 行：[数组名, 下标, 首行 top, 行高]
 export default {
   private: {
 // #include @wear/base_data.js
+// #include @wear/confirm.data.js
     isHome: true, tlcOn: true, tlcBase: -1, scr: 'boot', isList: false, ebOn: false, ebSt: {},
-    hdrRows: [], dhRows: [], cards: [], emptyRows: [], tpls: [], acts: [], abRows: [], subRows: [], acts2: [], phRows: [], radios: [], sel: -1,
-    dlgOn: false, dlgOut: false, dlgTitle: '', dlgText: '', dlgKind: '', cfOn: false, cfOut: false,
+    hdrRows: [], dhRows: [], cards: [], emptyRows: [], tpls: [], acts: [], abtRows: [], licRows: [], subRows: [], acts2: [], phRows: [], radios: [], sel: -1,
+    dlgOn: false, dlgOut: false, dlgEntering: false, dlgTitle: '', dlgText: '', dlgKind: '', cfOn: false, cfOut: false,
     npLabel: '取件码', pkLabel: '', r1: [], r2: [], s1: 0, s2: 0, sep: '', draft: '',
     obi: 0, obPg: [], pageIndex: 0, pageCount: 4, dots: [], worm: [], pageWindow: 0, pagerBox: {}, pagerBackground: ''
   },
@@ -196,13 +203,16 @@ export default {
   // ---------- 数据 ----------
   reload(first) {
     loadCfg(c => {
+      const prevCfg = cfgKey(cfg)
       cfg = c; if (!cfg.ek) cfg.ek = {}; if (!cfg.ph) cfg.ph = PHDEF.slice()
       loadNotes(list => {
         const added = list.length > notes.length
+        const prevNotes = notesKey(notes)
         notes = list; this.sweep()
         if (first) { stack = []; this.go(cfg.oobe ? 'list' : 'oobe') }
         else if (added && this.scr === 'create') this.saved() // 键盘页新建后：确认动画 → 回列表
-        else this.render()
+        else if (notesKey(notes) !== prevNotes || cfgKey(cfg) !== prevCfg) this.render()
+        else this.refreshTimes()
       })
     })
   },
@@ -210,7 +220,33 @@ export default {
     const now = Date.now(), keep = notes.filter(n => !n.exp || n.exp > now)
     if (keep.length !== notes.length) { notes.filter(n => n.exp && n.exp <= now).forEach(n => dropNote(n.id)); notes = keep; saveIdx(notes) }
   },
-  onTick() { if (this.scr === 'list' && !undo && !this.cards.some(c => c.rv)) { this.sweep(); this.render() } }, // 每分钟：清理到期 + 刷新剩余时间
+  onTick() { // 每分钟：到期则整表重绘，否则只改剩余时间
+    if (this.scr !== 'list' || undo || this.cards.some(c => c.rv)) return
+    const before = notes.length
+    this.sweep()
+    if (notes.length !== before) this.render()
+    else this.refreshTimes()
+  },
+  refreshTimes() { // 记事集合未变时原地改剩余时间，不重建行数组
+    const now = Date.now()
+    if (this.scr === 'list') {
+      for (let i = 0; i < this.cards.length; i++) {
+        const c = this.cards[i], n = view[i]
+        if (!n || c.ud) continue
+        const tut = n.k === 'tut', left = n.exp ? rem(n.exp, now) : '不过期'
+        const tm = tut ? n.h : left, tm2 = tut ? n.h : (n.exp ? '剩 ' + left : '不过期'), soon = !!n.exp && n.exp - now < H1
+        if (c.tm !== tm) c.tm = tm
+        if (c.tm2 !== tm2) c.tm2 = tm2
+        if (c.soon !== soon) c.soon = soon
+      }
+    } else if (this.scr === 'detail') {
+      const n = notes.find(x => x.id === detailId)
+      if (!n) { this.popScr(); return }
+      const m = n.exp ? '剩 ' + rem(n.exp, now) + '$[pill ? "\\n" : " · "]' + at(n.exp, now) + (at(n.exp, now).length > 5 ? '' : ' 清除') : (n.k === 'tut' ? '教程 · 不会过期' : '不会过期')
+      const soon = !!(n.exp && n.exp - now < H1), row = this.dhRows[0]
+      if (row) { if (row.m !== m) row.m = m; if (row.soon !== soon) row.soon = soon }
+    }
+  },
   ek(k) { return (cfg.ek && cfg.ek[k]) || DEF[k] || 'today' },
   add(k, v, ic) {
     if (notes.length >= MAX) { this.showFull(); return false }
@@ -225,14 +261,15 @@ export default {
   overlayBack() {
     if (this.cfOn) { this.hideConfirm(); return true }
     if (this.dlgOn) { this.closeDlg(); return true }
-    if (this.scr === 'oobe' && !cfg.oobe) return false
+    if (this.scr === 'oobe' && !cfg.oobe) return true
     if (this.scr === 'list' && this.cards.some(c => c.rv)) { this.cards.forEach((c, j) => { if (c.rv) this.setCard(j, { rv: false }) }); return true }
     if (stack.length > 1) { this.popScr(); return true }
     return false
   },
+  quitApp() { this.flushUndo(); this.exiting = true; try { app.terminate() } catch (e) {} },
   // ---------- 渲染 ----------
   render(reset) {
-    const s = this.scr, L = { hdrRows: [], dhRows: [], cards: [], emptyRows: [], tpls: [], acts: [], abRows: [], subRows: [], acts2: [], phRows: [], radios: [] }
+    const s = this.scr, L = { hdrRows: [], dhRows: [], cards: [], emptyRows: [], tpls: [], acts: [], abtRows: [], licRows: [], subRows: [], acts2: [], phRows: [], radios: [] }
     const hdr = t => { L.hdrRows = [{ t }] }
     const act = (arr, id, ic, t, sub, fn, cls) => L[arr].push({ id, ic, t, s: sub || '', fn, cls: cls || 'bt', st: IDENT })
     const now = Date.now()
@@ -298,10 +335,13 @@ export default {
       LIB.filter(l => cfg.ph.indexOf(l[0]) < 0).forEach((l, i) => act('acts', 'l' + i, l[2], l[0], '', 'libAdd'))
       if (!L.acts.length) L.subRows = [{ t: '都已添加' }]
     } else if (s === 'about') {
-      hdr('关于')
-      L.abRows = [['QuickNote ' + VER, '到期自动清理的小记事'], ['界面', '基于 vela-wear-m3 · © heDuke'], ['图标', 'Material Symbols · Apache-2.0']]
-        .concat(KB ? [['输入法', '改编自喵喵输入法 · MIT']] : []).concat([['字体', 'Noto Sans SC · OFL-1.1'], ['许可全文', '见安装包 /common/legal/']])
-        .map((r, i) => ({ id: 'a' + i, t: r[0], s: r[1], st: IDENT }))
+      L.abtRows = [{ id: 'abt', v: VER, d: '到期自动清理的小记事', st: IDENT }]
+      const lic = (id, t, s) => L.licRows.push({ id, t, s, st: IDENT })
+      lic('qn', 'QuickNote', 'GPL-3.0-or-later')
+      lic('m3', 'vela-wear-m3 0.2.2', 'Apache-2.0')
+      lic('ms', 'Material Symbols', 'Apache-2.0')
+      lic('nt', 'Noto Sans SC', 'OFL-1.1')
+      if (KB) { lic('ime', '喵喵输入法', 'MIT'); lic('py', 'pinyinjs', 'MIT') }
     } else if (s === 'picker') {
       const c = PK[pkKind]; this.pkLabel = c.label; this.r1 = c.r1; this.r2 = c.r2; this.s1 = c.s1; this.s2 = c.s2; this.sep = c.sep
     } else if (s === 'cpick') {
@@ -330,17 +370,38 @@ export default {
     const h = [], add = (n, k) => { for (let i = 0; i < n; i++) h.push(RH[k]) }
     groups = []
     const grp = (name, k) => { groups.push([name, h.reduce((a, b) => a + b, 0), RH[k]]); add(this[name].length, k) }
-    add(1, 'padt'); grp('hdrRows', 'hdr'); add(this.dhRows.length, 'dh'); grp('cards', 'note'); add(this.emptyRows.length, 'empty')
-    grp('tpls', 'row'); grp('acts', 'row'); grp('abRows', 'row'); add(this.subRows.length, 'sub'); grp('acts2', 'row'); grp('phRows', 'row'); grp('radios', 'row'); add(1, 'padb')
+    add(1, 'padt'); grp('hdrRows', 'hdr'); grp('abtRows', 'abt'); add(this.dhRows.length, 'dh'); grp('cards', 'note'); add(this.emptyRows.length, 'empty')
+    grp('tpls', 'row'); grp('acts', 'row'); grp('licRows', 'lic'); add(this.subRows.length, 'sub'); grp('acts2', 'row'); grp('phRows', 'row'); grp('radios', 'row'); add(1, 'padb')
+    lastTlc = []
     this.setLayout(h)
     if (reset) { try { const el = this.$element('lst'); if (el) el.scrollTo({ index: 0 }) } catch (e) {} }
     const mx = Math.max(0, h.reduce((a, b) => a + b, 0) - $[H])
     this.onScrolled(reset ? 0 : Math.min(lastY, mx), mx) // 非重置的重绘保持当前滚动位置（否则 EdgeButton/TLC 会按顶部计算）
   },
-  // 多段 TLC（库只变换 items 一段）：每段按自己的首行位置计算 tlcStyle
+  // 多段 TLC（库只变换 items 一段）：只更新视口附近的行，样式没变就不写
   onScrolled(y, m) {
     lastY = y
-    groups.forEach(g => { const arr = this[g[0]]; for (let i = 0; i < arr.length; i++) { const top = g[1] + i * g[2] - y, st = tlcStyle(top, top + g[2]), it = arr[i]; if (!it.st || it.st.transform !== st.transform || it.st.opacity !== st.opacity) it.st = st } })
+    const H = $[H], near = [], mark = {}
+    groups.forEach(g => {
+      const arr = this[g[0]], n = arr.length
+      if (!n) return
+      let first = 0, last = n - 1
+      while (first < n && g[1] + (first + 1) * g[2] < y) first++
+      while (last >= first && g[1] + last * g[2] > y + H) last--
+      first = first > 0 ? first - 1 : 0
+      last = last < n - 1 ? last + 1 : n - 1
+      if (first > last) return
+      for (let i = first; i <= last; i++) { near.push([g[0], i, g[1], g[2]]); mark[g[0] + ':' + i] = 1 }
+    })
+    for (let k = 0; k < lastTlc.length; k++) { const p = lastTlc[k]; if (!mark[p[0] + ':' + p[1]]) near.push(p) }
+    lastTlc = []
+    for (let k = 0; k < near.length; k++) {
+      const p = near[k], arr = this[p[0]], it = arr && arr[p[1]]
+      if (!it) continue
+      if (mark[p[0] + ':' + p[1]]) lastTlc.push(p)
+      const top = p[2] + p[1] * p[3] - y, st = tlcStyle(top, top + p[3])
+      if (!it.st || it.st.transform !== st.transform || it.st.opacity !== st.opacity) it.st = st
+    }
     const fixed = this.scr === 'picker' || this.scr === 'numpad'
     let f = fixed || m <= 0 ? 1 : (y - (m - 2 * EBH)) / EBH
     f = f < 0 ? 0 : f > 1 ? 1 : f
@@ -353,7 +414,7 @@ export default {
   tDown(i, e) { const p = pt(e); if (p) { tx0 = tx = p[0]; ty0 = ty = p[1] } tsw = 0; this.press(this.cards[i].id) },
   tMove(i, e) { const p = pt(e); if (p) { tx = p[0]; ty = p[1] } const dx = tx - tx0; if (Math.abs(dx) > 8 || Math.abs(ty - ty0) > 8) this.cancelPress(); if (!tsw && Math.abs(dx) > SWX && Math.abs(dx) > 1.5 * Math.abs(ty - ty0)) { tsw = 1; this.swipeRow(i, dx < 0 ? 'left' : 'right') } },
   tUp(i, e) { const p = pt(e); if (p) { tx = p[0]; ty = p[1] } this.release(this.cards[i].id); const dx = tx - tx0; if (!tsw && Math.abs(dx) > SWX && Math.abs(dx) > 1.5 * Math.abs(ty - ty0)) { tsw = 1; this.swipeRow(i, dx < 0 ? 'left' : 'right') } },
-  swipeRow(i, d) { swiped = Date.now(); if (d === 'left') { if (!this.cards[i].rv && !this.cards[i].ud) this.reveal(i) } else if (this.cards[i].rv) this.setCard(i, { rv: false }) },
+  swipeRow(i, d) { swiped = Date.now(); if (d === 'left') { if (!this.cards[i].rv && !this.cards[i].ud) this.reveal(i) } else this.doBack() },
   reveal(i) { this.vib(); this.cards.forEach((c, j) => { if (c.rv && j !== i) this.setCard(j, { rv: false }) }); this.setCard(i, { rv: true }) },
   openNote(i) {
     if (Date.now() - swiped < 400) return
@@ -376,11 +437,17 @@ export default {
     this.render()
   },
   flushUndo() { if (undo) { clearTimeout(undo.timer); undo = null } },
-  askClear() { this.dlgKind = 'clear'; this.dlgTitle = '全部清除？'; this.dlgText = '共 ' + notes.length + ' 条，删除后无法恢复'; this.dlgOut = false; this.dlgOn = true },
-  showFull() { this.dlgKind = 'full'; this.dlgTitle = '记事已满'; this.dlgText = '最多 ' + MAX + ' 条，先删掉几条吧'; this.dlgOut = false; this.dlgOn = true },
+  askClear() { this.openDlg('clear', '全部清除？', '共 ' + notes.length + ' 条，删除后无法恢复') },
+  showFull() { this.openDlg('full', '记事已满', '最多 ' + MAX + ' 条，先删掉几条吧') },
+  openDlg(kind, title, text) {
+    const epoch = ++dialogEpoch
+    this.dlgKind = kind; this.dlgTitle = title; this.dlgText = text
+    this.dlgOut = false; this.dlgEntering = true; this.dlgOn = true
+    this.later(() => { if (epoch === dialogEpoch) this.dlgEntering = false }, $[OV_IN])
+  },
   dlgCancel() { this.closeDlg() },
   dlgOk() { this.closeDlg(); if (this.dlgKind === 'clear') { this.flushUndo(); notes.forEach(n => dropNote(n.id)); notes = []; saveIdx(notes); this.render() } },
-  closeDlg() { this.dlgOut = true; this.later(() => { this.dlgOn = false; this.dlgOut = false }, 200) },
+  closeDlg() { ++dialogEpoch; this.dlgEntering = false; this.dlgOut = true; this.later(() => { this.dlgOn = false; this.dlgOut = false; this.dlgEntering = false }, 200) },
   tapEb() {
     if (mvd()) return
     this.vib()
@@ -392,10 +459,10 @@ export default {
   // 行按钮：拖动超过 10px 视为滚动/滑动，不触发点击
   rDown(id, e) { const p = pt(e); if (p) { rx0 = p[0]; ry0 = p[1] } bgo = 0; this.press(id) },
   rMove(e) { const p = pt(e); if (!p) return; const dx = p[0] - rx0, dy = p[1] - ry0; if (Math.abs(dx) > 10 || Math.abs(dy) > 10) { moved = Date.now(); this.cancelPress() } if (!bgo && dx > 2 * SWX && dx > 2 * Math.abs(dy)) { bgo = 1; this.doBack() } },
-  // 右滑返回：行上横向右滑、或左缘触摸条右滑（单页 App 自己的返回手势；与系统返回键共用 doBack/overlayBack）
+  // 右滑返回：行上横向右滑、或左缘触摸条右滑（含列表页）。展开卡片先收起；根列表再退出。与系统返回键共用 doBack/overlayBack
   // 注：模拟器最左约 20px 被系统手势占用，触摸条因此加宽到 32–34px
-  bDown(e) { const p = pt(e); bx0 = p ? p[0] : 0; bgo = 0 },
-  bMove(e) { const p = pt(e); if (!bgo && p && p[0] - bx0 > SWX) { bgo = 1; this.doBack() } },
+  bDown(e) { const p = pt(e); bx0 = p ? p[0] : 0; by0 = p ? p[1] : 0; bgo = 0 },
+  bMove(e) { const p = pt(e); if (bgo || !p) return; const dx = p[0] - bx0, dy = p[1] - by0; if (dx > SWX && dx > 1.5 * Math.abs(dy)) { bgo = 1; this.doBack() } },
   tapAct(i) { if (mvd()) return; const a = this.acts[i]; if (a && this[a.fn]) this[a.fn](a.arg !== undefined ? a.arg : i) },
   tapAct2(i) { if (mvd()) return; const a = this.acts2[i]; if (a && this[a.fn]) this[a.fn](i) },
   tapTpl(i) { if (mvd()) return; const a = this.tpls[i]; if (a) this[a.fn]() },
@@ -437,7 +504,7 @@ export default {
   toDefs() { this.open('defs') },
   toExpDef(k) { defKind = k; expMode = 'def'; this.open('expiry') },
   toPhed() { this.open('phed') },
-  toLib() { if (cfg.ph.length >= PHMAX) { this.dlgKind = 'full'; this.dlgTitle = '短语已满'; this.dlgText = '最多 ' + PHMAX + ' 条'; this.dlgOut = false; this.dlgOn = true; return } this.open('lib') },
+  toLib() { if (cfg.ph.length >= PHMAX) { this.openDlg('full', '短语已满', '最多 ' + PHMAX + ' 条'); return } this.open('lib') },
   libAdd(i) { if (mvd()) return; const a = this.acts[i]; if (!a) return; this.vib(); cfg.ph.push(a.t); saveCfg(cfg); this.popScr() },
   phKb() { if (cfg.ph.length >= PHMAX) { this.toLib(); return } this.vib(); router.push({ uri: '/pages/kb', params: { m: 'ph' } }) },
   phUp(i) { if (mvd()) return; if (i <= 0) return; this.vib(); const a = cfg.ph; const t = a[i]; a[i] = a[i - 1]; a[i - 1] = t; saveCfg(cfg); this.render() },
@@ -466,8 +533,25 @@ export default {
   },
 // #include @wear/confirm.js
 // #include @wear/base.js
+  doBack() {
+    if (this.exiting || overlayLock) return true
+    if (this.overlayBack && this.overlayBack()) {
+      overlayLock = true
+      this.later(() => { overlayLock = false }, 240)
+      return true
+    }
+    if (this.scr === 'list') { this.quitApp(); return true }
+    return false
+  },
+  onBackPress() { return this.doBack() },
   onHide() { this.flushUndo(); this.cleanup() }, // 覆盖库的 onHide（库会调用名为 pageHide 的钩子，本 App 不用该名字）
 }
 function mvd() { return Date.now() - moved < 400 }
 function pt(e) { const t = e && (e.touches && e.touches[0] || e.changedTouches && e.changedTouches[0]); return t ? [t.pageX !== undefined ? t.pageX : t.clientX, t.pageY !== undefined ? t.pageY : t.clientY] : null }
+function notesKey(list) {
+  let s = ''
+  for (let i = 0; i < list.length; i++) { const n = list[i]; s += n.id + ',' + (n.pin ? 1 : 0) + ',' + (n.exp || 0) + ',' + n.k + ',' + n.v + ',' + n.ct + ',' + (n.ek || '') + ',' + (n.ic || '') + ';' }
+  return s
+}
+function cfgKey(c) { return JSON.stringify((c && c.ph) || []) + '|' + JSON.stringify((c && c.ek) || {}) }
 </script>

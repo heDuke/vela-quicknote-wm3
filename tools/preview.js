@@ -14,7 +14,7 @@ function load(page,db,m){
  let now=NOW,next=0,timers=new Map();
  const schedule=(fn,delay,repeat)=>{const id=++next;timers.set(id,{fn,due:now+delay,repeat});return id};
  class ClockDate extends Date{constructor(...a){a.length?super(...a):super(now)}static now(){return now}}
- const ctx={console,Date:ClockDate,JSON,Math,router:{back(){},push(){}},prompt:{showToast(){}},vibrator:{vibrate(){}},storage:{get(o){o.success(db[o.key])},set(o){db[o.key]=o.value;if(o.success)o.success()},delete(o){delete db[o.key];if(o.success)o.success()}},
+ const ctx={console,Date:ClockDate,JSON,Math,app:{terminate(){}},router:{back(){},push(){}},prompt:{showToast(){}},vibrator:{vibrate(){}},storage:{get(o){o.success(db[o.key])},set(o){db[o.key]=o.value;if(o.success)o.success()},delete(o){delete db[o.key];if(o.success)o.success()}},
   file:{readText(o){o.success({text:fs.readFileSync(path.join(ROOT,'src',o.uri),'utf8')})}},
   setTimeout:(fn,ms)=>schedule(fn,ms||0,0),clearTimeout:id=>timers.delete(id),setInterval:(fn,ms)=>schedule(fn,ms,ms),clearInterval:id=>timers.delete(id)};
  const def=vm.runInNewContext(common+'\n'+script+'\ndefinition',ctx);const state=Object.assign({},def.protected||{},def.private||def.data||{},m?{m}:{});
@@ -33,8 +33,9 @@ async function main(){
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port;
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome'});
  try{for(const[id,d]of Object.entries(devices)){
-  const r=spawnSync(process.execPath,[require.resolve('vela-wear-m3/bin/vela-wear-m3.js'),'gen','--input','template','--out','src','--device',id,'--animation','basic','--replace'],{cwd:ROOT,encoding:'utf8'});if(r.status)throw new Error(r.stderr);
+  const r=spawnSync(process.execPath,[require.resolve('vela-wear-m3/bin/vela-wear-m3.js'),'gen','--input','template','--out','src','--device',id,'--animation','basic'],{cwd:ROOT,encoding:'utf8'});if(r.status)throw new Error(r.stderr);
   fs.cpSync(path.join(ROOT,'assets',id),path.join(ROOT,'src/common/ic'),{recursive:true});
+  fs.copyFileSync(path.join(ROOT,'assets/logo.png'),path.join(ROOT,'src/common/logo.png'));
   if(d.shape!=='pill'){fs.mkdirSync(path.join(ROOT,'src/common/ime/dict'),{recursive:true});for(const f of fs.readdirSync(path.join(ROOT,'vendor/ime/dict')))fs.copyFileSync(path.join(ROOT,'vendor/ime/dict',f),path.join(ROOT,'src/common/ime/dict',f));for(const f of fs.readdirSync(path.join(ROOT,'vendor/ime/js')))fs.copyFileSync(path.join(ROOT,'vendor/ime/js',f),path.join(ROOT,'src/common/ime',f.replace(/\.in$/,'')))}
   const page=await browser.newPage({viewport:{width:d.W,height:d.H},deviceScaleFactor:1});
   for(const c of cases){if(only.length&&!only.includes(c.name))continue;
