@@ -88,8 +88,8 @@ const LIMIT = { note: 24, ph: 8 }
 const AVAIL = $[dp(LG ? 196 : 160) - dp(30)]          // 候选条可用宽度（px，扣掉翻页键）
 const CHW = $[dp(16)], PAD = $[dp(12)]
 let ime = null, all = [], sylTop = [], matched = 0, busy = false, errT = null
-let kbX0 = 0, kbY0 = 0, kbGo = 0
-const SWX = $[dp(32)], KEYY = $[R0]
+let kbX0 = 0, kbY0 = 0, kbGo = 0, kbDownAt = 0, kbKeyAt = 0
+const SWX = $[dp(32)]
 
 export default {
   protected: { m: 'note' },
@@ -102,11 +102,12 @@ export default {
   onDestroy() { if (ime) ime.destroy(); ime = null; if (errT) clearTimeout(errT) },
   leave() { if (kbGo === 2) return; kbGo = 2; try { router.back() } catch (e) {} },
   onBackPress() { this.leave(); return true },
-  onKbSwipe(e) { if (kbY0 >= KEYY) return; if (e && e.direction === 'right') this.leave() },
+  kbKeyGesture() { return kbKeyAt !== 0 && kbKeyAt + 40 >= kbDownAt },
+  onKbSwipe(e) { if (this.kbKeyGesture()) return; if (e && e.direction === 'right') this.leave() },
   kbPt(e) { const t = e && (e.touches && e.touches[0] || e.changedTouches && e.changedTouches[0]); return t ? [t.pageX !== undefined ? t.pageX : t.clientX, t.pageY !== undefined ? t.pageY : t.clientY] : null },
-  kbDown(e) { if (kbGo === 2) return; const p = this.kbPt(e); kbX0 = p ? p[0] : 0; kbY0 = p ? p[1] : 0; kbGo = 0 },
-  kbMove(e) { if (kbY0 >= KEYY) return; const p = this.kbPt(e); if (kbGo || !p) return; const dx = p[0] - kbX0, dy = p[1] - kbY0; if (dx > SWX && dx > 1.5 * Math.abs(dy)) this.leave() },
-  dn(id) { this.pr = id }, da(i) { this.pr = 'a' + i }, db(i) { this.pr = 'b' + i }, dc(i) { this.pr = 'c' + i }, up() { this.pr = '' },
+  kbDown(e) { if (kbGo === 2) return; const p = this.kbPt(e); kbX0 = p ? p[0] : 0; kbY0 = p ? p[1] : 0; kbDownAt = Date.now(); kbGo = 0 },
+  kbMove(e) { if (this.kbKeyGesture()) return; const p = this.kbPt(e); if (kbGo || !p) return; const dx = p[0] - kbX0, dy = p[1] - kbY0; if (dx > SWX && dx > 1.5 * Math.abs(dy)) this.leave() },
+  dn(id) { this.pr = id; kbKeyAt = Date.now() }, da(i) { this.pr = 'a' + i; kbKeyAt = Date.now() }, db(i) { this.pr = 'b' + i; kbKeyAt = Date.now() }, dc(i) { this.pr = 'c' + i; kbKeyAt = Date.now() }, up() { this.pr = '' },
   lim() { return LIMIT[this.m] || 24 },
   vib() { try { vibrator.vibrate({ mode: 'short' }) } catch (e) {} },
   keys() {
