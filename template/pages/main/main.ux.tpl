@@ -187,6 +187,7 @@ let undo = null         // { n, timer }
 let detailId = '', expMode = '', defKind = '', pkKind = 'park'
 let obX0 = 0, obX = 0
 let groups = []         // TLC：[[数组名, 首行 top, 行高]]
+let lastTlc = []        // 上一帧视口附近的 TLC 行：[数组名, 下标, 首行 top, 行高]
 export default {
   private: {
 // #include @wear/base_data.js
@@ -202,13 +203,16 @@ export default {
   // ---------- 数据 ----------
   reload(first) {
     loadCfg(c => {
+      const prevCfg = cfgKey(cfg)
       cfg = c; if (!cfg.ek) cfg.ek = {}; if (!cfg.ph) cfg.ph = PHDEF.slice()
       loadNotes(list => {
         const added = list.length > notes.length
+        const prevNotes = notesKey(notes)
         notes = list; this.sweep()
         if (first) { stack = []; this.go(cfg.oobe ? 'list' : 'oobe') }
         else if (added && this.scr === 'create') this.saved() // 键盘页新建后：确认动画 → 回列表
-        else this.render()
+        else if (notesKey(notes) !== prevNotes || cfgKey(cfg) !== prevCfg) this.render()
+        else this.refreshTimes()
       })
     })
   },
@@ -216,7 +220,33 @@ export default {
     const now = Date.now(), keep = notes.filter(n => !n.exp || n.exp > now)
     if (keep.length !== notes.length) { notes.filter(n => n.exp && n.exp <= now).forEach(n => dropNote(n.id)); notes = keep; saveIdx(notes) }
   },
-  onTick() { if (this.scr === 'list' && !undo && !this.cards.some(c => c.rv)) { this.sweep(); this.render() } }, // 每分钟：清理到期 + 刷新剩余时间
+  onTick() { // 每分钟：到期则整表重绘，否则只改剩余时间
+    if (this.scr !== 'list' || undo || this.cards.some(c => c.rv)) return
+    const before = notes.length
+    this.sweep()
+    if (notes.length !== before) this.render()
+    else this.refreshTimes()
+  },
+  refreshTimes() { // 记事集合未变时原地改剩余时间，不重建行数组
+    const now = Date.now()
+    if (this.scr === 'list') {
+      for (let i = 0; i < this.cards.length; i++) {
+        const c = this.cards[i], n = view[i]
+        if (!n || c.ud) continue
+        const tut = n.k === 'tut', left = n.exp ? rem(n.exp, now) : '不过期'
+        const tm = tut ? n.h : left, tm2 = tut ? n.h : (n.exp ? '剩 ' + left : '不过期'), soon = !!n.exp && n.exp - now < H1
+        if (c.tm !== tm) c.tm = tm
+        if (c.tm2 !== tm2) c.tm2 = tm2
+        if (c.soon !== soon) c.soon = soon
+      }
+    } else if (this.scr === 'detail') {
+      const n = notes.find(x => x.id === detailId)
+      if (!n) { this.popScr(); return }
+      const m = n.exp ? '剩 ' + rem(n.exp, now) + '$[pill ? "\\n" : " · "]' + at(n.exp, now) + (at(n.exp, now).length > 5 ? '' : ' 清除') : (n.k === 'tut' ? '教程 · 不会过期' : '不会过期')
+      const soon = !!(n.exp && n.exp - now < H1), row = this.dhRows[0]
+      if (row) { if (row.m !== m) row.m = m; if (row.soon !== soon) row.soon = soon }
+    }
+  },
   ek(k) { return (cfg.ek && cfg.ek[k]) || DEF[k] || 'today' },
   add(k, v, ic) {
     if (notes.length >= MAX) { this.showFull(); return false }
@@ -342,15 +372,36 @@ export default {
     const grp = (name, k) => { groups.push([name, h.reduce((a, b) => a + b, 0), RH[k]]); add(this[name].length, k) }
     add(1, 'padt'); grp('hdrRows', 'hdr'); grp('abtRows', 'abt'); add(this.dhRows.length, 'dh'); grp('cards', 'note'); add(this.emptyRows.length, 'empty')
     grp('tpls', 'row'); grp('acts', 'row'); grp('licRows', 'lic'); add(this.subRows.length, 'sub'); grp('acts2', 'row'); grp('phRows', 'row'); grp('radios', 'row'); add(1, 'padb')
+    lastTlc = []
     this.setLayout(h)
     if (reset) { try { const el = this.$element('lst'); if (el) el.scrollTo({ index: 0 }) } catch (e) {} }
     const mx = Math.max(0, h.reduce((a, b) => a + b, 0) - $[H])
     this.onScrolled(reset ? 0 : Math.min(lastY, mx), mx) // 非重置的重绘保持当前滚动位置（否则 EdgeButton/TLC 会按顶部计算）
   },
-  // 多段 TLC（库只变换 items 一段）：每段按自己的首行位置计算 tlcStyle
+  // 多段 TLC（库只变换 items 一段）：只更新视口附近的行，样式没变就不写
   onScrolled(y, m) {
     lastY = y
-    groups.forEach(g => { const arr = this[g[0]]; for (let i = 0; i < arr.length; i++) { const top = g[1] + i * g[2] - y, st = tlcStyle(top, top + g[2]), it = arr[i]; if (!it.st || it.st.transform !== st.transform || it.st.opacity !== st.opacity) it.st = st } })
+    const H = $[H], near = [], mark = {}
+    groups.forEach(g => {
+      const arr = this[g[0]], n = arr.length
+      if (!n) return
+      let first = 0, last = n - 1
+      while (first < n && g[1] + (first + 1) * g[2] < y) first++
+      while (last >= first && g[1] + last * g[2] > y + H) last--
+      first = first > 0 ? first - 1 : 0
+      last = last < n - 1 ? last + 1 : n - 1
+      if (first > last) return
+      for (let i = first; i <= last; i++) { near.push([g[0], i, g[1], g[2]]); mark[g[0] + ':' + i] = 1 }
+    })
+    for (let k = 0; k < lastTlc.length; k++) { const p = lastTlc[k]; if (!mark[p[0] + ':' + p[1]]) near.push(p) }
+    lastTlc = []
+    for (let k = 0; k < near.length; k++) {
+      const p = near[k], arr = this[p[0]], it = arr && arr[p[1]]
+      if (!it) continue
+      if (mark[p[0] + ':' + p[1]]) lastTlc.push(p)
+      const top = p[2] + p[1] * p[3] - y, st = tlcStyle(top, top + p[3])
+      if (!it.st || it.st.transform !== st.transform || it.st.opacity !== st.opacity) it.st = st
+    }
     const fixed = this.scr === 'picker' || this.scr === 'numpad'
     let f = fixed || m <= 0 ? 1 : (y - (m - 2 * EBH)) / EBH
     f = f < 0 ? 0 : f > 1 ? 1 : f
@@ -497,4 +548,10 @@ export default {
 }
 function mvd() { return Date.now() - moved < 400 }
 function pt(e) { const t = e && (e.touches && e.touches[0] || e.changedTouches && e.changedTouches[0]); return t ? [t.pageX !== undefined ? t.pageX : t.clientX, t.pageY !== undefined ? t.pageY : t.clientY] : null }
+function notesKey(list) {
+  let s = ''
+  for (let i = 0; i < list.length; i++) { const n = list[i]; s += n.id + ',' + (n.pin ? 1 : 0) + ',' + (n.exp || 0) + ',' + n.k + ',' + n.v + ',' + n.ct + ',' + (n.ek || '') + ',' + (n.ic || '') + ';' }
+  return s
+}
+function cfgKey(c) { return JSON.stringify((c && c.ph) || []) + '|' + JSON.stringify((c && c.ek) || {}) }
 </script>

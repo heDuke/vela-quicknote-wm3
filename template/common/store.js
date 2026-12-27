@@ -11,6 +11,7 @@ function parse(s, d) { try { return s ? JSON.parse(s) : d } catch (e) { return d
 export function loadCfg(cb) { get(CFG, s => cb(parse(s, {}) || {})) }
 export function saveCfg(c, cb) { set(CFG, JSON.stringify(c), cb) }
 // 读出全部记事（按索引顺序）；顺带修复索引里指向空值的 id
+// 官方 storage.get 文档未写明可并发，且本环境无法在模拟器/真机上确认，因此继续按索引串行读取。
 export function loadNotes(cb) {
   get(IDX, s => {
     const ids = parse(s, []) || [], out = []
