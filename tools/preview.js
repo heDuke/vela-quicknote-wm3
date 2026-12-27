@@ -14,7 +14,7 @@ function load(page,db,m){
  let now=NOW,next=0,timers=new Map();
  const schedule=(fn,delay,repeat)=>{const id=++next;timers.set(id,{fn,due:now+delay,repeat});return id};
  class ClockDate extends Date{constructor(...a){a.length?super(...a):super(now)}static now(){return now}}
- const ctx={console,Date:ClockDate,JSON,Math,router:{back(){},push(){}},prompt:{showToast(){}},vibrator:{vibrate(){}},storage:{get(o){o.success(db[o.key])},set(o){db[o.key]=o.value;if(o.success)o.success()},delete(o){delete db[o.key];if(o.success)o.success()}},
+ const ctx={console,Date:ClockDate,JSON,Math,app:{terminate(){}},router:{back(){},push(){}},prompt:{showToast(){}},vibrator:{vibrate(){}},storage:{get(o){o.success(db[o.key])},set(o){db[o.key]=o.value;if(o.success)o.success()},delete(o){delete db[o.key];if(o.success)o.success()}},
   file:{readText(o){o.success({text:fs.readFileSync(path.join(ROOT,'src',o.uri),'utf8')})}},
   setTimeout:(fn,ms)=>schedule(fn,ms||0,0),clearTimeout:id=>timers.delete(id),setInterval:(fn,ms)=>schedule(fn,ms,ms),clearInterval:id=>timers.delete(id)};
  const def=vm.runInNewContext(common+'\n'+script+'\ndefinition',ctx);const state=Object.assign({},def.protected||{},def.private||def.data||{},m?{m}:{});

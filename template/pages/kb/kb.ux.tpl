@@ -1,7 +1,7 @@
 <!-- 「自定义」键盘页（仅圆屏 / Pro）：参考 Wear OS 版 Gboard 的版式与 M3 配色重做的 QWERTY 键盘，
      拼音引擎与词库复用 喵喵输入法（MIT），见 /common/legal/ime/。params.m = 'note'（新建记事）| 'ph'（新增常用短语） -->
 <template>
-<div class="kb">
+<div class="kb" onswipe="onKbSwipe" ontouchstart="kbDown" ontouchmove="kbMove">
   <!-- 预览：已输入文字（尾部）+ 正在拼的拼音 + 光标 -->
   <div class="pv">
     <text class="pv-t {{hint ? 'pv-h' : ''}} {{err ? 'pv-e' : ''}}">{{shown}}</text>
@@ -88,6 +88,8 @@ const LIMIT = { note: 24, ph: 8 }
 const AVAIL = $[dp(LG ? 196 : 160) - dp(30)]          // 候选条可用宽度（px，扣掉翻页键）
 const CHW = $[dp(16)], PAD = $[dp(12)]
 let ime = null, all = [], sylTop = [], matched = 0, busy = false, errT = null
+let kbX0 = 0, kbY0 = 0, kbGo = 0
+const SWX = $[dp(32)]
 
 export default {
   protected: { m: 'note' },
@@ -98,6 +100,12 @@ export default {
   },
   onInit() { ime = createDictionaryLoader(); this.paint() },
   onDestroy() { if (ime) ime.destroy(); ime = null; if (errT) clearTimeout(errT) },
+  leave() { if (kbGo === 2) return; kbGo = 2; try { router.back() } catch (e) {} },
+  onBackPress() { this.leave(); return true },
+  onKbSwipe(e) { if (e && e.direction === 'right') this.leave() },
+  kbPt(e) { const t = e && (e.touches && e.touches[0] || e.changedTouches && e.changedTouches[0]); return t ? [t.pageX !== undefined ? t.pageX : t.clientX, t.pageY !== undefined ? t.pageY : t.clientY] : null },
+  kbDown(e) { if (kbGo === 2) return; const p = this.kbPt(e); kbX0 = p ? p[0] : 0; kbY0 = p ? p[1] : 0; kbGo = 0 },
+  kbMove(e) { const p = this.kbPt(e); if (kbGo || !p) return; const dx = p[0] - kbX0, dy = p[1] - kbY0; if (dx > SWX && dx > 1.5 * Math.abs(dy)) this.leave() },
   dn(id) { this.pr = id }, da(i) { this.pr = 'a' + i }, db(i) { this.pr = 'b' + i }, dc(i) { this.pr = 'c' + i }, up() { this.pr = '' },
   lim() { return LIMIT[this.m] || 24 },
   vib() { try { vibrator.vibrate({ mode: 'short' }) } catch (e) {} },

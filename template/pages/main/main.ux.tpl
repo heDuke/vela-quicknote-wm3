@@ -1,6 +1,6 @@
 <template>
 <!-- QuickNote 1.0：单页应用。所有“屏”共用一个页面（列表 / 详情 / 有效期 / 新建 / Picker / 数字键盘 / 设置 / 短语 / 关于 / 引导），
-     共享一份库运行时与样式，手环包比多页面小约一半。返回键 / 右滑由 overlayBack() 弹出内部屏栈。
+     共享一份库运行时与样式，手环包比多页面小约一半。返回键 / 右滑由 overlayBack() 弹出内部屏栈；根列表无层可弹时 app.terminate()。
      库的 layout.describe 只读模板里第一个 <list>：下面这个注释里的空 list 让 PAGE_LAYOUT 为空，行高由本页 relayout() 提供。
      <list></list> -->
 <div class="page" onswipe="onPageSwipe">
@@ -108,7 +108,7 @@
   <image class="dlg-okic" src="/common/img/check_onPrimary_28.png" onclick="dlgOk"></image>
 </div>
 <!-- #include @wear/confirm.tpl -->
-<div class="edge-bk" if="{{scr !== 'list' && scr !== 'oobe'}}" ontouchstart="bDown" ontouchmove="bMove"></div>
+<div class="edge-bk" if="{{scr !== 'oobe'}}" ontouchstart="bDown" ontouchmove="bMove"></div>
 </div>
 </template>
 <style>
@@ -126,6 +126,7 @@ $[dlgCss()]
 </style>
 <script>
 // #include @wear/base_head.js
+import app from '@system.app'
 import { pagerState } from '../../common/m3.js'
 import { loadNotes, loadCfg, saveCfg, putNote, dropNote, saveIdx, MAX } from '../../common/store.js'
 import { H1, EK, EL, DEF, expAt, at, hm, rem, newId } from '../../common/qn.js'
@@ -230,11 +231,12 @@ export default {
   overlayBack() {
     if (this.cfOn) { this.hideConfirm(); return true }
     if (this.dlgOn) { this.closeDlg(); return true }
-    if (this.scr === 'oobe' && !cfg.oobe) return false
+    if (this.scr === 'oobe' && !cfg.oobe) return true
     if (this.scr === 'list' && this.cards.some(c => c.rv)) { this.cards.forEach((c, j) => { if (c.rv) this.setCard(j, { rv: false }) }); return true }
     if (stack.length > 1) { this.popScr(); return true }
     return false
   },
+  quitApp() { this.flushUndo(); this.exiting = true; try { app.terminate() } catch (e) {} },
   // ---------- 渲染 ----------
   render(reset) {
     const s = this.scr, L = { hdrRows: [], dhRows: [], cards: [], emptyRows: [], tpls: [], acts: [], abtRows: [], licRows: [], subRows: [], acts2: [], phRows: [], radios: [] }
@@ -361,7 +363,7 @@ export default {
   tDown(i, e) { const p = pt(e); if (p) { tx0 = tx = p[0]; ty0 = ty = p[1] } tsw = 0; this.press(this.cards[i].id) },
   tMove(i, e) { const p = pt(e); if (p) { tx = p[0]; ty = p[1] } const dx = tx - tx0; if (Math.abs(dx) > 8 || Math.abs(ty - ty0) > 8) this.cancelPress(); if (!tsw && Math.abs(dx) > SWX && Math.abs(dx) > 1.5 * Math.abs(ty - ty0)) { tsw = 1; this.swipeRow(i, dx < 0 ? 'left' : 'right') } },
   tUp(i, e) { const p = pt(e); if (p) { tx = p[0]; ty = p[1] } this.release(this.cards[i].id); const dx = tx - tx0; if (!tsw && Math.abs(dx) > SWX && Math.abs(dx) > 1.5 * Math.abs(ty - ty0)) { tsw = 1; this.swipeRow(i, dx < 0 ? 'left' : 'right') } },
-  swipeRow(i, d) { swiped = Date.now(); if (d === 'left') { if (!this.cards[i].rv && !this.cards[i].ud) this.reveal(i) } else if (this.cards[i].rv) this.setCard(i, { rv: false }) },
+  swipeRow(i, d) { swiped = Date.now(); if (d === 'left') { if (!this.cards[i].rv && !this.cards[i].ud) this.reveal(i) } else this.doBack() },
   reveal(i) { this.vib(); this.cards.forEach((c, j) => { if (c.rv && j !== i) this.setCard(j, { rv: false }) }); this.setCard(i, { rv: true }) },
   openNote(i) {
     if (Date.now() - swiped < 400) return
@@ -406,7 +408,7 @@ export default {
   // 行按钮：拖动超过 10px 视为滚动/滑动，不触发点击
   rDown(id, e) { const p = pt(e); if (p) { rx0 = p[0]; ry0 = p[1] } bgo = 0; this.press(id) },
   rMove(e) { const p = pt(e); if (!p) return; const dx = p[0] - rx0, dy = p[1] - ry0; if (Math.abs(dx) > 10 || Math.abs(dy) > 10) { moved = Date.now(); this.cancelPress() } if (!bgo && dx > 2 * SWX && dx > 2 * Math.abs(dy)) { bgo = 1; this.doBack() } },
-  // 右滑返回：行上横向右滑、或左缘触摸条右滑（单页 App 自己的返回手势；与系统返回键共用 doBack/overlayBack）
+  // 右滑返回：行上横向右滑、或左缘触摸条右滑（含列表页）。展开卡片先收起；根列表再退出。与系统返回键共用 doBack/overlayBack
   // 注：模拟器最左约 20px 被系统手势占用，触摸条因此加宽到 32–34px
   bDown(e) { const p = pt(e); bx0 = p ? p[0] : 0; bgo = 0 },
   bMove(e) { const p = pt(e); if (!bgo && p && p[0] - bx0 > SWX) { bgo = 1; this.doBack() } },
@@ -480,6 +482,17 @@ export default {
   },
 // #include @wear/confirm.js
 // #include @wear/base.js
+  doBack() {
+    if (this.exiting || overlayLock) return true
+    if (this.overlayBack && this.overlayBack()) {
+      overlayLock = true
+      this.later(() => { overlayLock = false }, 240)
+      return true
+    }
+    if (this.scr === 'list') { this.quitApp(); return true }
+    return false
+  },
+  onBackPress() { return this.doBack() },
   onHide() { this.flushUndo(); this.cleanup() }, // 覆盖库的 onHide（库会调用名为 pageHide 的钩子，本 App 不用该名字）
 }
 function mvd() { return Date.now() - moved < 400 }
