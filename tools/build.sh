@@ -5,7 +5,7 @@ set -e; cd "$(dirname "$0")/.."
 mkdir -p out; : > out/sizes.txt
 IME=vendor/ime
 for d in ${@:-round pro band10 band9}; do
-  node node_modules/vela-wear-m3/bin/vela-wear-m3.js gen --input template --out src --device $d --animation basic --replace >/dev/null
+  node node_modules/vela-wear-m3/bin/vela-wear-m3.js gen --input template --out src --device $d --animation basic >/dev/null
   pill=0; case $d in band*) pill=1;; esac
   # 手环没有键盘页与词库
   if [ $pill = 1 ]; then rm -rf src/pages/kb src/common/ime; else mkdir -p src/common/ime/dict && cp $IME/dict/*.txt src/common/ime/dict/

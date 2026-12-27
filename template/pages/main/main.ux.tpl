@@ -94,7 +94,7 @@
 </div>
 
 <!-- AlertDialog（全部清除 / 已满） -->
-<div class="ovl {{dlgOut ? 'ovl-out' : 'ovl-in'}}" if="{{dlgOn}}" onswipe="onPageSwipe">
+<div class="ovl {{dlgOut ? 'ovl-out' : dlgEntering ? 'ovl-in' : 'ovl-rest'}}" if="{{dlgOn}}" onswipe="onPageSwipe">
   <div class="dlg-col">
     <image class="ic24" src="/common/img/delete_onBackground_24.png"></image>
     <text class="t-titleM c-onS dlg-title">{{dlgTitle}}</text>
@@ -129,6 +129,7 @@ import { H1, EK, EL, DEF, expAt, at, hm, rem, newId } from '../../common/qn.js'
 import { unlocked } from '../../common/gate.js'
 let cfTimer = null
 let confirmEpoch = 0
+let dialogEpoch = 0
 const EBH = $[EBH]
 const PILL = $[pill ? 'true' : 'false']
 const KB = $[pill ? 'false' : 'true'] // 自定义键盘只在圆屏 / 方屏
@@ -185,9 +186,10 @@ let groups = []         // TLC：[[数组名, 首行 top, 行高]]
 export default {
   private: {
 // #include @wear/base_data.js
+// #include @wear/confirm.data.js
     isHome: true, tlcOn: true, tlcBase: -1, scr: 'boot', isList: false, ebOn: false, ebSt: {},
     hdrRows: [], dhRows: [], cards: [], emptyRows: [], tpls: [], acts: [], abRows: [], subRows: [], acts2: [], phRows: [], radios: [], sel: -1,
-    dlgOn: false, dlgOut: false, dlgTitle: '', dlgText: '', dlgKind: '', cfOn: false, cfOut: false,
+    dlgOn: false, dlgOut: false, dlgEntering: false, dlgTitle: '', dlgText: '', dlgKind: '', cfOn: false, cfOut: false,
     npLabel: '取件码', pkLabel: '', r1: [], r2: [], s1: 0, s2: 0, sep: '', draft: '',
     obi: 0, obPg: [], pageIndex: 0, pageCount: 4, dots: [], worm: [], pageWindow: 0, pagerBox: {}, pagerBackground: ''
   },
@@ -376,11 +378,17 @@ export default {
     this.render()
   },
   flushUndo() { if (undo) { clearTimeout(undo.timer); undo = null } },
-  askClear() { this.dlgKind = 'clear'; this.dlgTitle = '全部清除？'; this.dlgText = '共 ' + notes.length + ' 条，删除后无法恢复'; this.dlgOut = false; this.dlgOn = true },
-  showFull() { this.dlgKind = 'full'; this.dlgTitle = '记事已满'; this.dlgText = '最多 ' + MAX + ' 条，先删掉几条吧'; this.dlgOut = false; this.dlgOn = true },
+  askClear() { this.openDlg('clear', '全部清除？', '共 ' + notes.length + ' 条，删除后无法恢复') },
+  showFull() { this.openDlg('full', '记事已满', '最多 ' + MAX + ' 条，先删掉几条吧') },
+  openDlg(kind, title, text) {
+    const epoch = ++dialogEpoch
+    this.dlgKind = kind; this.dlgTitle = title; this.dlgText = text
+    this.dlgOut = false; this.dlgEntering = true; this.dlgOn = true
+    this.later(() => { if (epoch === dialogEpoch) this.dlgEntering = false }, $[OV_IN])
+  },
   dlgCancel() { this.closeDlg() },
   dlgOk() { this.closeDlg(); if (this.dlgKind === 'clear') { this.flushUndo(); notes.forEach(n => dropNote(n.id)); notes = []; saveIdx(notes); this.render() } },
-  closeDlg() { this.dlgOut = true; this.later(() => { this.dlgOn = false; this.dlgOut = false }, 200) },
+  closeDlg() { ++dialogEpoch; this.dlgEntering = false; this.dlgOut = true; this.later(() => { this.dlgOn = false; this.dlgOut = false; this.dlgEntering = false }, 200) },
   tapEb() {
     if (mvd()) return
     this.vib()
@@ -437,7 +445,7 @@ export default {
   toDefs() { this.open('defs') },
   toExpDef(k) { defKind = k; expMode = 'def'; this.open('expiry') },
   toPhed() { this.open('phed') },
-  toLib() { if (cfg.ph.length >= PHMAX) { this.dlgKind = 'full'; this.dlgTitle = '短语已满'; this.dlgText = '最多 ' + PHMAX + ' 条'; this.dlgOut = false; this.dlgOn = true; return } this.open('lib') },
+  toLib() { if (cfg.ph.length >= PHMAX) { this.openDlg('full', '短语已满', '最多 ' + PHMAX + ' 条'); return } this.open('lib') },
   libAdd(i) { if (mvd()) return; const a = this.acts[i]; if (!a) return; this.vib(); cfg.ph.push(a.t); saveCfg(cfg); this.popScr() },
   phKb() { if (cfg.ph.length >= PHMAX) { this.toLib(); return } this.vib(); router.push({ uri: '/pages/kb', params: { m: 'ph' } }) },
   phUp(i) { if (mvd()) return; if (i <= 0) return; this.vib(); const a = cfg.ph; const t = a[i]; a[i] = a[i - 1]; a[i - 1] = t; saveCfg(cfg); this.render() },
