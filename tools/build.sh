@@ -21,6 +21,10 @@ for d in ${@:-round pro band10 band9}; do
   cp legal/Apache-2.0.txt legal/OFL-1.1-NotoSansSC.txt src/common/legal/
   if [ $pill = 1 ]; then sed '/^#IME/,/^#END/d' legal/NOTICE.txt > src/common/legal/NOTICE.txt
   else sed '/^#IME$/d;/^#END$/d' legal/NOTICE.txt > src/common/legal/NOTICE.txt; mkdir -p src/common/legal/ime; cp legal/ime/*.txt src/common/legal/ime/; fi
+  # gen 会写入库许可；上面清空 legal 后按原文件名再拷一次
+  LIB=node_modules/vela-wear-m3
+  mkdir -p src/common/legal/vela-wear-m3
+  cp "$LIB/LICENSE" "$LIB/NOTICE" "$LIB/THIRD_PARTY_NOTICES.md" src/common/legal/vela-wear-m3/
   rm -rf dist build
   npx aiot build > out/build-$d.log 2>&1 || { echo "build $d FAILED"; grep -iE "error|错误" out/build-$d.log | head -20; exit 1; }
   cp dist/*.debug.*.rpk out/qn-$d-debug.rpk

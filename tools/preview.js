@@ -35,6 +35,7 @@ async function main(){
  try{for(const[id,d]of Object.entries(devices)){
   const r=spawnSync(process.execPath,[require.resolve('vela-wear-m3/bin/vela-wear-m3.js'),'gen','--input','template','--out','src','--device',id,'--animation','basic'],{cwd:ROOT,encoding:'utf8'});if(r.status)throw new Error(r.stderr);
   fs.cpSync(path.join(ROOT,'assets',id),path.join(ROOT,'src/common/ic'),{recursive:true});
+  fs.copyFileSync(path.join(ROOT,'assets/logo.png'),path.join(ROOT,'src/common/logo.png'));
   if(d.shape!=='pill'){fs.mkdirSync(path.join(ROOT,'src/common/ime/dict'),{recursive:true});for(const f of fs.readdirSync(path.join(ROOT,'vendor/ime/dict')))fs.copyFileSync(path.join(ROOT,'vendor/ime/dict',f),path.join(ROOT,'src/common/ime/dict',f));for(const f of fs.readdirSync(path.join(ROOT,'vendor/ime/js')))fs.copyFileSync(path.join(ROOT,'vendor/ime/js',f),path.join(ROOT,'src/common/ime',f.replace(/\.in$/,'')))}
   const page=await browser.newPage({viewport:{width:d.W,height:d.H},deviceScaleFactor:1});
   for(const c of cases){if(only.length&&!only.includes(c.name))continue;

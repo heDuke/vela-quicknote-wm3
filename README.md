@@ -13,7 +13,7 @@
   - 编辑快捷短语（圆屏、Pro 可用键盘自己写；所有机型都能从短语库添加、排序、删除、恢复默认）；
   - 使用引导（再看一遍）；
   - 支持作者（捐赠目前不开放）；
-  - 关于与许可。
+  - 关于：同一屏顶部居中应用图标、QuickNote、版本和简介，下面是许可按钮（主标题为名称，副标题为许可名）。按钮只做按压反馈；许可全文在安装包 `/common/legal/`。圆屏、Pro 另列喵喵输入法与 pinyinjs。
 - **首次启动引导**：4 页横向翻页，每页都能跳过，末页「开始使用」。完成或跳过后写入 4 条「教程」记事。教程记事永不过期，可以删除，只写入一次；重看引导不会重复写入。
 - **返回**：在左边缘（距边 20–40px）向右滑，或在任意一行上向右滑。
 
@@ -39,9 +39,10 @@ QN_FAST=1 bash tools/build.sh band10   # 测试包：1 小时按 1 分钟计算�
 - `tools/compose.py`：生成四机型拼图。
 
 ## 许可
-- 本应用以 [GPL-3.0-or-later](LICENSE) 开源，© heDuke。
+- 本应用以 [GPL-3.0-or-later](LICENSE) 开源，© heDuke。产品名 QuickNote，包名 `com.heduke.quicknote`。
 - 第三方声明见 `legal/NOTICE.txt`，随包放在 `/common/legal/`：
-  - vela-wear-m3 中改编自 AndroidX 的部分与 Material Symbols 图标：Apache-2.0；
+  - vela-wear-m3 0.2.2：Apache-2.0（库的 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md` 在 `/common/legal/vela-wear-m3/`）；
+  - 其中改编自 AndroidX 的部分与 Material Symbols 图标：Apache-2.0；
   - Noto Sans SC：OFL-1.1；
   - 喵喵输入法（NEORUAA）与 pinyinjs（小茗同学）：MIT。
 

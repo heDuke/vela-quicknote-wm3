@@ -25,7 +25,10 @@
 <list-item type="act" class="li-row" for="{{acts}}">
 <!-- #component transforming-list-item {"style": "$item.st", "content": "<div class=\"btn {{$item.cls}}\" style=\"{{feedback[$item.id] || {opacity:1}}}\" ontouchstart=\"rDown($item.id)\" ontouchend=\"release($item.id)\" ontouchmove=\"rMove\" onclick=\"tapAct($idx)\"><image class=\"ic24\" src=\"{{$item.ic}}\"></image><div class=\"bcol2\"><text class=\"t-labelM c-onS lab-w\">{{$item.t}}</text><text class=\"t-labelS c-onSV lab-w\" if=\"{{$item.s}}\">{{$item.s}}</text></div></div>"} -->
 </list-item>
-<list-item type="ab" class="li-row" for="{{abRows}}"><div class="tlc" style="{{$item.st}}"><div class="ab"><text class="ab-t">{{$item.t}}</text><text class="ab-s">{{$item.s}}</text></div></div></list-item>
+<list-item type="abt" class="li-abt" for="{{abtRows}}"><div class="tlc tlc-abt" style="{{$item.st}}"><image class="abt-logo" src="/common/logo.png"></image><text class="t-titleM c-onS abt-name">QuickNote</text><text class="t-labelS c-onSV abt-ver">{{$item.v}}</text><text class="t-bodyM c-onSV abt-desc">{{$item.d}}</text></div></list-item>
+<list-item type="lic" class="li-lic" for="{{licRows}}">
+<!-- #component transforming-list-item {"style": "$item.st", "content": "<div class=\"btn bt lic-btn\" style=\"{{feedback[$item.id] || {opacity:1}}}\" ontouchstart=\"rDown($item.id)\" ontouchend=\"release($item.id)\" ontouchmove=\"rMove\" onclick=\"noop\"><div class=\"bcol2 lic-col\"><text class=\"t-labelM c-onS lic-t\">{{$item.t}}</text><text class=\"t-labelS c-onSV lic-s\">{{$item.s}}</text></div></div>"} -->
+</list-item>
 <list-item type="sub" class="li-sub" for="{{subRows}}"><div class="lsub"><text class="t-titleS c-onS">{{$item.t}}</text></div></list-item>
 <list-item type="act2" class="li-row" for="{{acts2}}">
 <!-- #component transforming-list-item {"style": "$item.st", "content": "<div class=\"btn {{$item.cls}}\" style=\"{{feedback[$item.id] || {opacity:1}}}\" ontouchstart=\"rDown($item.id)\" ontouchend=\"release($item.id)\" ontouchmove=\"rMove\" onclick=\"tapAct2($idx)\"><image class=\"ic24\" src=\"{{$item.ic}}\"></image><div class=\"bcol2\"><text class=\"t-labelM c-onS lab-w\">{{$item.t}}</text><text class=\"t-labelS c-onSV lab-w\" if=\"{{$item.s}}\">{{$item.s}}</text></div></div>"} -->
@@ -134,7 +137,7 @@ const EBH = $[EBH]
 const PILL = $[pill ? 'true' : 'false']
 const KB = $[pill ? 'false' : 'true'] // 自定义键盘只在圆屏 / 方屏
 // 行高（px），与 app.css / m3.css 中的类一致
-const RH = { padt: $[VP], hdr: $[dp(48)], dh: $[HDH], note: $[CARDH + GAP], empty: $[dp(pill ? 150 : 104)], row: $[ROW], sub: $[dp(48)], padb: $[EBPAD] }
+const RH = { padt: $[VP], hdr: $[dp(48)], dh: $[HDH], note: $[CARDH + GAP], empty: $[dp(pill ? 150 : 104)], row: $[ROW], abt: $[ABTH], lic: $[LICH], sub: $[dp(48)], padb: $[EBPAD] }
 const SWX = $[dp(32)]
 const VER = '1.0.1'
 // 类型：名称、卡片小图标、彩色圆底图标、圆底色
@@ -188,7 +191,7 @@ export default {
 // #include @wear/base_data.js
 // #include @wear/confirm.data.js
     isHome: true, tlcOn: true, tlcBase: -1, scr: 'boot', isList: false, ebOn: false, ebSt: {},
-    hdrRows: [], dhRows: [], cards: [], emptyRows: [], tpls: [], acts: [], abRows: [], subRows: [], acts2: [], phRows: [], radios: [], sel: -1,
+    hdrRows: [], dhRows: [], cards: [], emptyRows: [], tpls: [], acts: [], abtRows: [], licRows: [], subRows: [], acts2: [], phRows: [], radios: [], sel: -1,
     dlgOn: false, dlgOut: false, dlgEntering: false, dlgTitle: '', dlgText: '', dlgKind: '', cfOn: false, cfOut: false,
     npLabel: '取件码', pkLabel: '', r1: [], r2: [], s1: 0, s2: 0, sep: '', draft: '',
     obi: 0, obPg: [], pageIndex: 0, pageCount: 4, dots: [], worm: [], pageWindow: 0, pagerBox: {}, pagerBackground: ''
@@ -234,7 +237,7 @@ export default {
   },
   // ---------- 渲染 ----------
   render(reset) {
-    const s = this.scr, L = { hdrRows: [], dhRows: [], cards: [], emptyRows: [], tpls: [], acts: [], abRows: [], subRows: [], acts2: [], phRows: [], radios: [] }
+    const s = this.scr, L = { hdrRows: [], dhRows: [], cards: [], emptyRows: [], tpls: [], acts: [], abtRows: [], licRows: [], subRows: [], acts2: [], phRows: [], radios: [] }
     const hdr = t => { L.hdrRows = [{ t }] }
     const act = (arr, id, ic, t, sub, fn, cls) => L[arr].push({ id, ic, t, s: sub || '', fn, cls: cls || 'bt', st: IDENT })
     const now = Date.now()
@@ -300,10 +303,13 @@ export default {
       LIB.filter(l => cfg.ph.indexOf(l[0]) < 0).forEach((l, i) => act('acts', 'l' + i, l[2], l[0], '', 'libAdd'))
       if (!L.acts.length) L.subRows = [{ t: '都已添加' }]
     } else if (s === 'about') {
-      hdr('关于')
-      L.abRows = [['QuickNote ' + VER, '到期自动清理的小记事'], ['界面', '基于 vela-wear-m3 · © heDuke'], ['图标', 'Material Symbols · Apache-2.0']]
-        .concat(KB ? [['输入法', '改编自喵喵输入法 · MIT']] : []).concat([['字体', 'Noto Sans SC · OFL-1.1'], ['许可全文', '见安装包 /common/legal/']])
-        .map((r, i) => ({ id: 'a' + i, t: r[0], s: r[1], st: IDENT }))
+      L.abtRows = [{ id: 'abt', v: VER, d: '到期自动清理的小记事', st: IDENT }]
+      const lic = (id, t, s) => L.licRows.push({ id, t, s, st: IDENT })
+      lic('qn', 'QuickNote', 'GPL-3.0-or-later')
+      lic('m3', 'vela-wear-m3 0.2.2', 'Apache-2.0')
+      lic('ms', 'Material Symbols', 'Apache-2.0')
+      lic('nt', 'Noto Sans SC', 'OFL-1.1')
+      if (KB) { lic('ime', '喵喵输入法', 'MIT'); lic('py', 'pinyinjs', 'MIT') }
     } else if (s === 'picker') {
       const c = PK[pkKind]; this.pkLabel = c.label; this.r1 = c.r1; this.r2 = c.r2; this.s1 = c.s1; this.s2 = c.s2; this.sep = c.sep
     } else if (s === 'cpick') {
@@ -332,8 +338,8 @@ export default {
     const h = [], add = (n, k) => { for (let i = 0; i < n; i++) h.push(RH[k]) }
     groups = []
     const grp = (name, k) => { groups.push([name, h.reduce((a, b) => a + b, 0), RH[k]]); add(this[name].length, k) }
-    add(1, 'padt'); grp('hdrRows', 'hdr'); add(this.dhRows.length, 'dh'); grp('cards', 'note'); add(this.emptyRows.length, 'empty')
-    grp('tpls', 'row'); grp('acts', 'row'); grp('abRows', 'row'); add(this.subRows.length, 'sub'); grp('acts2', 'row'); grp('phRows', 'row'); grp('radios', 'row'); add(1, 'padb')
+    add(1, 'padt'); grp('hdrRows', 'hdr'); grp('abtRows', 'abt'); add(this.dhRows.length, 'dh'); grp('cards', 'note'); add(this.emptyRows.length, 'empty')
+    grp('tpls', 'row'); grp('acts', 'row'); grp('licRows', 'lic'); add(this.subRows.length, 'sub'); grp('acts2', 'row'); grp('phRows', 'row'); grp('radios', 'row'); add(1, 'padb')
     this.setLayout(h)
     if (reset) { try { const el = this.$element('lst'); if (el) el.scrollTo({ index: 0 }) } catch (e) {} }
     const mx = Math.max(0, h.reduce((a, b) => a + b, 0) - $[H])

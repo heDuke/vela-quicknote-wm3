@@ -11,6 +11,8 @@ module.exports = [
   { page: 'main', name: 'cus-pick', only: ['band10', 'band9'], setup: s => { done(s); s.open('create'); s.toCus() } },
   { page: 'main', name: 'cus-num', only: ['band10', 'band9'], setup: s => { done(s); s.open('create'); s.toCus(); s.cusPick(4); s.draft = '3' } },
   { page: 'main', name: 'settings', setup: s => { done(s); s.open('set') } },
+  { page: 'main', name: 'about', setup: s => { done(s); s.open('set'); s.toAbout() } },
+  { page: 'main', name: 'about-end', setup: s => { done(s); s.open('set'); s.toAbout() }, scroll: big },
   { page: 'main', name: 'defs', setup: s => { done(s); s.open('set'); s.toDefs() } },
   { page: 'main', name: 'phed', setup: s => { done(s); s.open('set'); s.toPhed() } },
   { page: 'main', name: 'phed-end', setup: s => { done(s); s.open('set'); s.toPhed() }, scroll: big },

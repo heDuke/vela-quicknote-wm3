@@ -71,10 +71,24 @@
 /* phrase editor row: label + move-up + remove (24dp icons in 40dp tap slots) */
 .ph-l { width: $[CW - BPL - BPR - ((pill || rect) ? 0 : dp(30)) - 2 * dp(pill ? 26 : rect ? 30 : 36) - 4]px; lines: $[(pill || rect) ? 2 : 1]; text-overflow: ellipsis; }  /* 手环：不放前置图标，短语可折两行 */
 .ph-b { width: $[dp(pill ? 26 : rect ? 30 : 36)]px; height: $(40); justify-content: center; align-items: center; }
-/* about rows */
-.ab { width: $[CW]px; height: $[ROW]px; flex-direction: column; justify-content: center; padding-left: $(14); padding-right: $(14); }
-.ab-t { width: $[CW - dp(28)]px; font-size: $[pill ? dp(13) : dp(14)]px; line-height: $(18); color: $[C.onSurface]; font-weight: bold; text-align: $[round ? 'center' : 'left']; lines: 1; text-overflow: ellipsis; }
-.ab-s { width: $[CW - dp(28)]px; font-size: $[pill ? dp(11) : dp(12)]px; line-height: $(16); color: $[C.onSurfaceVariant]; text-align: $[round ? 'center' : 'left']; lines: 2; }
+/* about: 192 logo shown at 48dp; identity + license buttons on one screen */
+/* #set ABLOGO = dp(48) */
+/* #set ABTH = ABLOGO + dp(8) + dp(18) + dp(4) + dp(16) + dp(4) + dp(32) + dp(8) */
+/* #set LICBH = dp(pill ? 80 : 68) */
+/* #set LICH = LICBH + dp(4) */
+/* #set LICP = pill ? dp(6) : dp(14) */
+/* #set LICW = CW - 2 * LICP - 2 */
+.li-abt { width: $[W]px; height: $[ABTH]px; flex-direction: column; align-items: center; justify-content: center; }
+.tlc-abt { height: $[ABTH]px; justify-content: center; transform-origin: $[CW / 2]px $[Math.round(ABTH / 2)]px; }
+.abt-logo { width: $[ABLOGO]px; height: $[ABLOGO]px; }
+.abt-name { width: $[CW]px; margin-top: $(8); text-align: center; lines: 1; }
+.abt-ver { width: $[CW]px; margin-top: $(4); text-align: center; lines: 1; }
+.abt-desc { width: $[CW]px; margin-top: $(4); text-align: center; lines: 2; }
+.li-lic { width: $[W]px; height: $[LICH]px; flex-direction: column; align-items: center; justify-content: center; }
+.lic-btn { height: $[LICBH]px; padding-left: $[LICP]px; padding-right: $[LICP]px; transform-origin: $[CW / 2]px $[Math.round(LICBH / 2)]px; }
+.lic-col { margin-left: 0px; }
+.lic-t { width: $[LICW]px; lines: 2; text-overflow: ellipsis; }
+.lic-s { width: $[LICW]px; lines: $[pill ? 2 : 1]; text-overflow: ellipsis; }
 /* full-screen non-list screens */
 .full { position: absolute; left: 0px; top: 0px; width: $[W]px; height: $[H]px; flex-direction: column; align-items: center; }
 /* 左缘右滑返回的触摸条（近乎透明；完全透明的 div 在 Vela 上不参与命中测试） */
